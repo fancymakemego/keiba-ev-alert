@@ -92,9 +92,42 @@ def main():
     ap.add_argument("--part", choices=["am", "pm", "all"], default="all")
     ap.add_argument("--date", help="YYYY-MM-DD（既定: 今日 JST）")
     ap.add_argument("--peek", help="例: 東京2 … そのレースの亀AI推奨馬の判定を今のオッズで ntfy に送る")
+    ap.add_argument("--scan", action="store_true", help="今日のまだ発走していない全レースを今のオッズで判定し、該当馬を ntfy に送る")
     ap.add_argument("--check", action="store_true", help="ログイン・記事の読み取り・暗号化だけ試して終わる（通知しない）")
     a = ap.parse_args()
     date = a.date or now().strftime("%Y-%m-%d")
+    if a.scan:
+        kame = kame_api.picks_for(date)
+        hits, near = [], []
+        for race in sorted(fr_api.races(date), key=lambda r: r["startTime"]):
+            st = dt.datetime.strptime(f"{date} {race['startTime']}", "%Y-%m-%d %H:%M").replace(tzinfo=JST)
+            key = (race["venue"], race["raceNumber"])
+            if st <= now() or key not in kame:
+                continue
+            try:
+                rows = fr_api.evaluate(fr_api.entries(race["id"]))
+            except Exception as e:
+                print(f"{key} 取得失敗: {e}")
+                continue
+            time.sleep(0.5)
+            label = f"{race['venue']}{race['raceNumber']}R {race['startTime']}"
+            for j in judge(rows, kame[key]):
+                tag = "/".join(t for t, ok in (("A単勝", j["A"]), ("B複勝", j["B"])) if ok)
+                line = (f"{label} {j['number']} {j['name']} {j['odds']}倍 {j['popularity']}人気 "
+                        f"勝率×オッズ{j['ev']*100:.0f}% 的中{j['hitrank'] or '-'}位 1人気予測{j['fav_p']*100:.0f}%")
+                if tag:
+                    hits.append(f"[{tag}] {line}")
+                elif j["hitrank"] and j["hitrank"] <= A_HITRANK and 8 <= j["odds"] < 60:
+                    near.append(f"[惜しいA] {line}")
+                elif j["ev"] > B_EV_MIN and j["fav_p"] <= 0.25:
+                    near.append(f"[惜しいB] {line}")
+        text = f"{now():%H:%M}時点 該当{len(hits)}頭\n" + ("\n".join(hits) or "該当なし")
+        if near:
+            text += "\n--- 惜しい（オッズや1番人気次第で入る可能性）---\n" + "\n".join(near)
+        for i in range(0, len(text), 3500):
+            notify(f"一括判定 {date}" + (f" ({i//3500+1})" if len(text) > 3500 else ""), text[i:i+3500], tags="mag", priority=3)
+        print(f"sent: {len(hits)} hits, {len(near)} near")
+        return
     if a.peek:
         import re
         m = re.fullmatch(r"(\D+?)(\d{1,2})R?", a.peek.strip())
