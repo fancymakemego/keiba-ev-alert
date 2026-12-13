@@ -39,6 +39,7 @@ def main():
     ap.add_argument("--body", action="store_true", help="タイトルに検索語が無い記事も読む（本文検索）")
     ap.add_argument("--names", required=True, help="本文で探す語（カンマ区切り）")
     ap.add_argument("--label", default="", help="通知の見出し")
+    ap.add_argument("--images", action="store_true", help="本文中の画像URLを送る（血統表など画像の記事用）")
     a = ap.parse_args()
     names = [n.strip() for n in a.names.split(",") if n.strip()]
 
@@ -69,6 +70,13 @@ def main():
         if "続きを読むにはログインしてください" in t:
             locked += 1  # 今の会員コースでは読めない記事（読める範囲だけ探す）
         t = t[t.find(title):t.find("新着記事/コンテンツ")] if title in t else t
+        if a.images:
+            raw = kame_api._get(op, p["link"])
+            body = raw[raw.find("entry"):] if "entry" in raw else raw
+            urls = [u for u in dict.fromkeys(re.findall(r'(?:src|href)="(https://www\.keiba-salon\.com/wp-content/uploads/[^"]+\.(?:png|jpe?g|webp))"', body))]
+            msgs.append((f"{head}｜画像URL", f"{p['date'][:10]} {title}\n" + "\n".join(urls)))
+            time.sleep(1)
+            continue
         snips = merged_snippets(t, names)
         if snips:
             body = f"{p['date'][:10]} {title}\n…" + " …\n…".join(snips) + "…"

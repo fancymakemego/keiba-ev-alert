@@ -24,6 +24,11 @@ on:
         type: boolean
         required: false
         default: false
+      images:
+        description: "本文中の画像URLを送る"
+        type: boolean
+        required: false
+        default: false
       label:
         description: "通知の見出し（任意）"
         required: false
@@ -42,10 +47,11 @@ jobs:
       LABEL: ${{ inputs.label }}
       SINCE: ${{ inputs.since }}
       BODY: ${{ inputs.body && '--body' || '' }}
+      IMAGES: ${{ inputs.images && '--images' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -q cryptography
-      - run: python -u salon_search.py --search "$SEARCH" --count "$COUNT" --names "$NAMES" --label "$LABEL" --since "$SINCE" $BODY
+      - run: python -u salon_search.py --search "$SEARCH" --count "$COUNT" --names "$NAMES" --label "$LABEL" --since "$SINCE" $BODY $IMAGES
