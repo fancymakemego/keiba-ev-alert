@@ -20,19 +20,30 @@ def _f():
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()))
 
 
-def load(date):
-    p = LOG_DIR / f"{date}.enc"
-    if not p.exists():
-        return []
+# 午前の部と午後の部は同時に動くので、部ごとに別ファイル（DATE-am.enc / DATE-pm.enc）にする。
+# 同じファイルを両方が作ると、後から保存する方が git の衝突で消えていた（2026-11〜12 の午後の部）。
+def _files(date):
+    return sorted(LOG_DIR.glob(f"{date}*.enc"))
+
+
+def _read(p):
     return json.loads(_f().decrypt(p.read_bytes()))
 
 
-def append(date, rec):
-    recs = load(date)
+def load(date):
+    recs = []
+    for p in _files(date):
+        recs += _read(p)
+    return recs
+
+
+def append(date, rec, part="all"):
+    p = LOG_DIR / f"{date}-{part}.enc"
+    recs = _read(p) if p.exists() else []
     recs.append(rec)
     LOG_DIR.mkdir(exist_ok=True)
-    (LOG_DIR / f"{date}.enc").write_bytes(_f().encrypt(json.dumps(recs, ensure_ascii=False).encode()))
+    p.write_bytes(_f().encrypt(json.dumps(recs, ensure_ascii=False).encode()))
 
 
 def dates():
-    return sorted(p.stem for p in LOG_DIR.glob("*.enc"))
+    return sorted({p.stem[:10] for p in LOG_DIR.glob("*.enc")})

@@ -67,7 +67,7 @@ def judge(rows, kame):
     return out
 
 
-def check_race(race, date, kame):
+def check_race(race, date, kame, part="all"):
     rows = fr_api.evaluate(fr_api.entries(race["id"]))
     if not rows or all(r["odds"] is None for r in rows):
         return False
@@ -75,7 +75,7 @@ def check_race(race, date, kame):
     js = judge(rows, kame)
     hits = [j for j in js if j["A"] or j["B"]]
     secure_log.append(date, {"raceId": race["id"], "label": label, "start": race["startTime"],
-                             "checkedAt": now().strftime("%H:%M"), "kame": js})
+                             "checkedAt": now().strftime("%H:%M"), "kame": js}, part)
     print(f"{now():%H:%M} {label}: 推奨{len(js)}頭 通知{len(hits)}頭")
     if hits:
         lines = []
@@ -187,7 +187,7 @@ def main():
             continue
         queue.pop(0)
         try:
-            done = check_race(race, date, kame[(race["venue"], race["raceNumber"])])
+            done = check_race(race, date, kame[(race["venue"], race["raceNumber"])], a.part)
         except Exception as e:
             print(f"{race['id']} 取得失敗: {e}")
             done = False
