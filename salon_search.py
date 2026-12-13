@@ -73,7 +73,10 @@ def main():
         if a.images:
             raw = kame_api._get(op, p["link"])
             body = raw[raw.find("entry"):] if "entry" in raw else raw
-            urls = [u for u in dict.fromkeys(re.findall(r'(?:src|href)="(https://www\.keiba-salon\.com/wp-content/uploads/[^"]+\.(?:png|jpe?g|webp))"', body))]
+            seg = raw[raw.find(title):] if title in raw else raw
+            seg = seg[:seg.find("新着記事")] if "新着記事" in seg else seg
+            cand = re.findall(r'<(?:img|a)[^>]+?(?:data-src|data-lazy-src|src|href)="([^"]+?\.(?:png|jpe?g|webp|gif)(?:\?[^"]*)?)"', seg)
+            urls = [urllib.parse.urljoin(kame_api.BASE + "/", u) for u in dict.fromkeys(cand)]
             msgs.append((f"{head}｜画像URL", f"{p['date'][:10]} {title}\n" + "\n".join(urls)))
             time.sleep(1)
             continue
