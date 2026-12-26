@@ -3,6 +3,10 @@ name: weekly-report
 # 毎週月曜の朝に直近7日の成績を ntfy に送る（遅れても困らないので GitHub の schedule で十分）
 on:
   workflow_dispatch:
+    inputs:
+      days:
+        description: "直近何日（1=今日だけ）"
+        default: "7"
   schedule:
     - cron: "7 23 * * 0"   # 月曜 8:07 JST
 
@@ -18,4 +22,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q cryptography
-      - run: python report.py --days 7 --notify
+      - run: python report.py --days ${{ inputs.days || 7 }} --notify
